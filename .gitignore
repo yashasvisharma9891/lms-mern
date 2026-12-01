@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Environment variables (NEVER push secrets to GitHub)
+.env
+server/.env
+client/.env
+
+# Build outputs
+client/dist/
+client/build/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
