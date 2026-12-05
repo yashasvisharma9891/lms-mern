@@ -9,6 +9,7 @@ const morgan = require('morgan');
 const connectDB = require('./config/db');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 const authRoutes = require('./routes/authRoutes');
+const leadRoutes = require('./routes/leadRoutes');
 
 // 2. Initialize the Express application
 const app = express();
@@ -43,6 +44,7 @@ app.get('/api/health', (req, res) => {
 
 // 5. API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/leads', leadRoutes);
 
 // 6. Error Handling Middleware (MUST be placed AFTER all routes)
 app.use(notFound);
