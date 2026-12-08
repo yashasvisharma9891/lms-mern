@@ -81,7 +81,8 @@ const leadSchema = new mongoose.Schema(
   }
 );
 
-// Indexes for fast filtering, sorting, and follow-up lookups
+// Indexes for fast filtering, searching, sorting, and follow-up lookups
+leadSchema.index({ fullName: 1 });
 leadSchema.index({ status: 1 });
 leadSchema.index({ source: 1 });
 leadSchema.index({ course: 1 });

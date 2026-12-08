@@ -1,5 +1,5 @@
 const express = require('express');
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 const {
   createLead,
   getAllLeads,
@@ -18,7 +18,76 @@ const router = express.Router();
 // Protect ALL routes in this file — only the authenticated operator can access leads
 router.use(protect);
 
-// Reusable validation rules for creating a lead
+// Helper validator for strict YYYY-MM-DD query dates
+const isValidDateQuery = (field) =>
+  query(field)
+    .optional({ values: 'falsy' })
+    .matches(/^\d{4}-\d{2}-\d{2}$/)
+    .withMessage(`${field} must be in YYYY-MM-DD format`)
+    .isISO8601()
+    .withMessage(`${field} must be a valid calendar date`);
+
+// Query parameter validation for GET /api/leads (Search, Filters, Pagination)
+const getLeadsValidation = [
+  query('search')
+    .optional()
+    .isLength({ max: 100 })
+    .withMessage('Search query cannot exceed 100 characters'),
+
+  query('name')
+    .optional()
+    .isLength({ max: 100 })
+    .withMessage('Name filter cannot exceed 100 characters'),
+
+  query('mobile')
+    .optional()
+    .isLength({ max: 20 })
+    .withMessage('Mobile filter cannot exceed 20 characters'),
+
+  query('course')
+    .optional()
+    .isLength({ max: 100 })
+    .withMessage('Course filter cannot exceed 100 characters'),
+
+  query('source')
+    .optional({ values: 'falsy' })
+    .isIn(LEAD_SOURCES)
+    .withMessage(`Lead source filter must be one of: ${LEAD_SOURCES.join(', ')}`),
+
+  query('status')
+    .optional({ values: 'falsy' })
+    .isIn(LEAD_STATUSES)
+    .withMessage(`Status filter must be one of: ${LEAD_STATUSES.join(', ')}`),
+
+  isValidDateQuery('dateAdded'),
+  isValidDateQuery('dateAddedFrom'),
+  isValidDateQuery('dateAddedTo'),
+  isValidDateQuery('followUpDate'),
+  isValidDateQuery('followUpFrom'),
+  isValidDateQuery('followUpTo'),
+
+  query('sortBy')
+    .optional({ values: 'falsy' })
+    .isIn(['createdAt', 'nextFollowUpDate', 'fullName', 'leadId', 'status'])
+    .withMessage('Invalid sortBy field'),
+
+  query('sortOrder')
+    .optional({ values: 'falsy' })
+    .isIn(['asc', 'desc'])
+    .withMessage('sortOrder must be either asc or desc'),
+
+  query('page')
+    .optional({ values: 'falsy' })
+    .isInt({ min: 1 })
+    .withMessage('Page must be a positive integer'),
+
+  query('limit')
+    .optional({ values: 'falsy' })
+    .isInt({ min: 1, max: 100 })
+    .withMessage('Limit must be between 1 and 100'),
+];
+
+// Validation rules for creating a lead
 const createLeadValidation = [
   body('fullName')
     .trim()
@@ -73,7 +142,7 @@ const createLeadValidation = [
     .withMessage('Remarks cannot exceed 1000 characters'),
 ];
 
-// Validation rules for updating a lead (fields are optional, validated when sent)
+// Validation rules for updating a lead
 const updateLeadValidation = [
   param('id').isMongoId().withMessage('Invalid lead ID format'),
 
@@ -133,7 +202,7 @@ const updateLeadValidation = [
 router
   .route('/')
   .post(createLeadValidation, validateRequest, createLead)
-  .get(getAllLeads);
+  .get(getLeadsValidation, validateRequest, getAllLeads);
 
 router
   .route('/:id')

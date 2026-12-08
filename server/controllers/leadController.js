@@ -2,16 +2,17 @@ const Lead = require('../models/Lead');
 const Interaction = require('../models/Interaction');
 const Counter = require('../models/Counter');
 const { normalizeMobile } = require('../utils/mobileHelper');
+const { getISTDayRange, parseFollowUpDate } = require('../utils/dateHelper');
+const { escapeRegex, cleanMobileQuery } = require('../utils/queryHelper');
 
-/**
- * Helper: Safely converts empty/null follow-up input to null, or returns a Date object.
- */
-const parseFollowUpDate = (value) => {
-  if (value === undefined || value === null || value === '') {
-    return null;
-  }
-  return new Date(value);
-};
+// Whitelist of fields allowed for sorting (prevents arbitrary query injection)
+const ALLOWED_SORT_FIELDS = [
+  'createdAt',
+  'nextFollowUpDate',
+  'fullName',
+  'leadId',
+  'status',
+];
 
 /**
  * @desc    Create a new lead with auto Lead ID & duplicate mobile detection
@@ -74,7 +75,6 @@ const createLead = async (req, res, next) => {
       data: { lead },
     });
   } catch (error) {
-    // Fallback: if two simultaneous requests hit the unique index, return a friendly 409
     if (error.code === 11000 && error.keyPattern && error.keyPattern.mobile) {
       return res.status(409).json({
         success: false,
@@ -87,13 +87,132 @@ const createLead = async (req, res, next) => {
 };
 
 /**
- * @desc    Get all leads (newest first — search/filter/pagination will be added in Phase 7)
+ * @desc    Get all leads with global search, multi-field filters, IST date filters, sorting & pagination
  * @route   GET /api/leads
  * @access  Private
  */
 const getAllLeads = async (req, res, next) => {
   try {
-    const leads = await Lead.find().sort({ createdAt: -1 });
+    const {
+      search,
+      name,
+      mobile,
+      course,
+      source,
+      status,
+      dateAdded,
+      dateAddedFrom,
+      dateAddedTo,
+      followUpDate,
+      followUpFrom,
+      followUpTo,
+      sortBy = 'createdAt',
+      sortOrder = 'desc',
+      page = 1,
+      limit = 10,
+    } = req.query;
+
+    // Build dynamic MongoDB filter object
+    const filter = {};
+
+    // 1. Global search bar across multiple fields (safe escaped regex)
+    if (search && search.trim()) {
+      const safeSearch = escapeRegex(search);
+      const searchRegex = new RegExp(safeSearch, 'i');
+      const cleanedDigits = cleanMobileQuery(search);
+
+      const orConditions = [
+        { leadId: searchRegex },
+        { fullName: searchRegex },
+        { email: searchRegex },
+        { course: searchRegex },
+        { remarks: searchRegex },
+        { mobile: searchRegex },
+      ];
+
+      // Also match normalized mobile if operator typed "+91 98765" in search bar
+      if (cleanedDigits) {
+        orConditions.push({ mobile: new RegExp(escapeRegex(cleanedDigits), 'i') });
+      }
+
+      filter.$or = orConditions;
+    }
+
+    // 2. Individual field filters
+    if (name && name.trim()) {
+      filter.fullName = new RegExp(escapeRegex(name), 'i');
+    }
+
+    if (mobile && mobile.trim()) {
+      const cleanedMobile = cleanMobileQuery(mobile);
+      if (cleanedMobile) {
+        filter.mobile = new RegExp(escapeRegex(cleanedMobile), 'i');
+      } else {
+        // Non-digit input in mobile filter will cleanly return 0 matches
+        filter.mobile = new RegExp(escapeRegex(mobile), 'i');
+      }
+    }
+
+    if (course && course.trim()) {
+      filter.course = new RegExp(escapeRegex(course), 'i');
+    }
+
+    // Exact matches for indexed enum fields (fastest index lookups)
+    if (source && source.trim()) {
+      filter.source = source.trim();
+    }
+
+    if (status && status.trim()) {
+      filter.status = status.trim();
+    }
+
+    // 3. Date Added filter (single IST day OR IST date range)
+    if (dateAdded) {
+      const { start, end } = getISTDayRange(dateAdded);
+      filter.createdAt = { $gte: start, $lte: end };
+    } else if (dateAddedFrom || dateAddedTo) {
+      filter.createdAt = {};
+      if (dateAddedFrom) {
+        filter.createdAt.$gte = getISTDayRange(dateAddedFrom).start;
+      }
+      if (dateAddedTo) {
+        filter.createdAt.$lte = getISTDayRange(dateAddedTo).end;
+      }
+    }
+
+    // 4. Follow-up Date filter (single IST day OR IST date range)
+    if (followUpDate) {
+      const { start, end } = getISTDayRange(followUpDate);
+      filter.nextFollowUpDate = { $gte: start, $lte: end };
+    } else if (followUpFrom || followUpTo) {
+      filter.nextFollowUpDate = {};
+      if (followUpFrom) {
+        filter.nextFollowUpDate.$gte = getISTDayRange(followUpFrom).start;
+      }
+      if (followUpTo) {
+        filter.nextFollowUpDate.$lte = getISTDayRange(followUpTo).end;
+      }
+    }
+
+    // 5. Safe Pagination calculations
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+    const skip = (pageNum - 1) * limitNum;
+
+    // 6. Safe Sorting
+    const safeSortField = ALLOWED_SORT_FIELDS.includes(sortBy)
+      ? sortBy
+      : 'createdAt';
+    const safeSortDir = sortOrder === 'asc' ? 1 : -1;
+    const sortObj = { [safeSortField]: safeSortDir, _id: -1 };
+
+    // 7. Run data fetch and total count concurrently
+    const [leads, totalRecords] = await Promise.all([
+      Lead.find(filter).sort(sortObj).skip(skip).limit(limitNum),
+      Lead.countDocuments(filter),
+    ]);
+
+    const totalPages = Math.ceil(totalRecords / limitNum) || 1;
 
     res.status(200).json({
       success: true,
@@ -101,6 +220,14 @@ const getAllLeads = async (req, res, next) => {
       data: {
         count: leads.length,
         leads,
+        pagination: {
+          totalRecords,
+          currentPage: pageNum,
+          limit: limitNum,
+          totalPages,
+          hasNextPage: pageNum < totalPages,
+          hasPrevPage: pageNum > 1,
+        },
       },
     });
   } catch (error) {
@@ -125,7 +252,6 @@ const getLeadById = async (req, res, next) => {
       });
     }
 
-    // Fetch interaction history newest-first (populated in Phase 5)
     const interactions = await Interaction.find({ lead: lead._id }).sort({
       interactionDate: -1,
       createdAt: -1,
@@ -172,12 +298,11 @@ const updateLead = async (req, res, next) => {
       remarks,
     } = req.body;
 
-    // If mobile is being changed, normalize and ensure no OTHER lead has it
     if (mobile !== undefined) {
       const normalizedMobile = normalizeMobile(mobile);
       const duplicateLead = await Lead.findOne({
         mobile: normalizedMobile,
-        _id: { $ne: lead._id }, // Exclude the current lead itself
+        _id: { $ne: lead._id },
       });
 
       if (duplicateLead) {
@@ -191,7 +316,6 @@ const updateLead = async (req, res, next) => {
       lead.mobile = normalizedMobile;
     }
 
-    // Update only fields provided in the request (leadId is immutable and never changed)
     if (fullName !== undefined) lead.fullName = fullName.trim();
     if (email !== undefined) lead.email = email.trim().toLowerCase();
     if (course !== undefined) lead.course = course.trim();
@@ -235,7 +359,6 @@ const updateLeadStatus = async (req, res, next) => {
 
     lead.status = status;
 
-    // If Converted or Lost and no follow-up date is explicitly passed, clear pending follow-up
     if (nextFollowUpDate !== undefined) {
       lead.nextFollowUpDate = parseFollowUpDate(nextFollowUpDate);
     } else if (status === 'Converted' || status === 'Lost') {
@@ -271,10 +394,7 @@ const deleteLead = async (req, res, next) => {
       });
     }
 
-    // Cascade delete: remove all interactions linked to this lead so no orphan records remain
     const deletedInteractions = await Interaction.deleteMany({ lead: lead._id });
-
-    // Delete the lead document itself
     await lead.deleteOne();
 
     res.status(200).json({
