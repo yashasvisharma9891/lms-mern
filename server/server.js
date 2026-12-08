@@ -11,6 +11,7 @@ const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 const authRoutes = require('./routes/authRoutes');
 const leadRoutes = require('./routes/leadRoutes');
 const interactionRoutes = require('./routes/interactionRoutes');
+const followupRoutes = require('./routes/followupRoutes');
 
 // 2. Initialize the Express application
 const app = express();
@@ -47,6 +48,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/interactions', interactionRoutes);
+app.use('/api/followups', followupRoutes);
 
 // 6. Error Handling Middleware (MUST be placed AFTER all routes)
 app.use(notFound);
