@@ -1,13 +1,25 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import PageShell from './components/PageShell';
 import LoginPage from './pages/LoginPage';
+import AddLeadPage from './pages/AddLeadPage';
 
 function App() {
   return (
     <AuthProvider>
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 3500,
+          style: {
+            fontSize: '14px',
+            borderRadius: '10px',
+          },
+        }}
+      />
       <BrowserRouter>
         <Routes>
           {/* Public route: Login only (no register route) */}
@@ -35,15 +47,7 @@ function App() {
                   />
                 }
               />
-              <Route
-                path="/leads/new"
-                element={
-                  <PageShell
-                    title="Add New Lead"
-                    description="Lead entry form with Indian mobile validation, duplicate alerts, and toast notifications will be built in Phase 12."
-                  />
-                }
-              />
+              <Route path="/leads/new" element={<AddLeadPage />} />
               <Route
                 path="/leads/:id"
                 element={
