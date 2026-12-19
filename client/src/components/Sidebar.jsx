@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 const NAV_ITEMS = [
   {
@@ -61,9 +62,17 @@ const NAV_ITEMS = [
 ];
 
 const Sidebar = ({ isOpen, onClose }) => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    onClose();
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
   return (
     <>
-      {/* Dark backdrop shown only on mobile/tablet when drawer is open */}
       {isOpen && (
         <div
           className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden"
@@ -72,7 +81,6 @@ const Sidebar = ({ isOpen, onClose }) => {
         />
       )}
 
-      {/* Sidebar panel: slide-over on mobile, fixed column on lg+ screens */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-slate-900 text-slate-100 transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
@@ -92,7 +100,6 @@ const Sidebar = ({ isOpen, onClose }) => {
             </div>
           </div>
 
-          {/* Close button visible only on mobile/tablet */}
           <button
             type="button"
             onClick={onClose}
@@ -127,9 +134,26 @@ const Sidebar = ({ isOpen, onClose }) => {
           ))}
         </nav>
 
-        {/* Footer Info */}
-        <div className="border-t border-slate-800 px-5 py-3 text-xs text-slate-400">
-          Single-Operator LMS v1.0
+        {/* Operator Info + Sign Out Footer */}
+        <div className="border-t border-slate-800 p-4">
+          <div className="mb-3">
+            <p className="truncate text-sm font-medium text-white">
+              {user?.name || 'LMS Operator'}
+            </p>
+            <p className="truncate text-xs text-slate-400">
+              @{user?.username || 'admin'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-rose-600 hover:text-white"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            <span>Sign Out</span>
+          </button>
         </div>
       </aside>
     </>
