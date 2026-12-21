@@ -5,10 +5,12 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import PageShell from './components/PageShell';
 import LoginPage from './pages/LoginPage';
+import DashboardPage from './pages/DashboardPage';
 import AddLeadPage from './pages/AddLeadPage';
 import LeadsListPage from './pages/LeadsListPage';
 import LeadDetailsPage from './pages/LeadDetailsPage';
 import EditLeadPage from './pages/EditLeadPage';
+import FollowUpsPage from './pages/FollowUpsPage';
 
 function App() {
   return (
@@ -31,29 +33,12 @@ function App() {
           {/* Protected routes: Require valid operator JWT */}
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
-              <Route
-                path="/"
-                element={
-                  <PageShell
-                    title="Welcome to Lead Management System"
-                    description="You are signed in as the authorized operator! Dashboard KPI cards, follow-up previews, and Recharts graphs will be wired here in Phase 14."
-                    showHealthCheck
-                  />
-                }
-              />
+              <Route path="/" element={<DashboardPage />} />
               <Route path="/leads" element={<LeadsListPage />} />
               <Route path="/leads/new" element={<AddLeadPage />} />
               <Route path="/leads/:id" element={<LeadDetailsPage />} />
               <Route path="/leads/:id/edit" element={<EditLeadPage />} />
-              <Route
-                path="/followups"
-                element={
-                  <PageShell
-                    title="Follow-up Management"
-                    description="IST-aware Today, Overdue, and Upcoming queues will be built in Phase 14."
-                  />
-                }
-              />
+              <Route path="/followups" element={<FollowUpsPage />} />
               <Route
                 path="/reports"
                 element={
