@@ -20,16 +20,18 @@ router.post(
   authLimiter,
   [
     body('username')
+      .isString()
+      .withMessage('Username must be text')
+      .bail()
       .trim()
       .notEmpty()
-      .withMessage('Username is required')
-      .isString()
-      .withMessage('Username must be text'),
+      .withMessage('Username is required'),
     body('password')
-      .notEmpty()
-      .withMessage('Password is required')
       .isString()
-      .withMessage('Password must be text'),
+      .withMessage('Password must be text')
+      .bail()
+      .notEmpty()
+      .withMessage('Password is required'),
   ],
   validateRequest,
   loginOperator
@@ -45,13 +47,15 @@ router.put(
   authLimiter,
   [
     body('currentPassword')
-      .notEmpty()
-      .withMessage('Current password is required')
       .isString()
-      .withMessage('Current password must be text'),
+      .withMessage('Current password must be text')
+      .bail()
+      .notEmpty()
+      .withMessage('Current password is required'),
     body('newPassword')
       .isString()
       .withMessage('New password must be text')
+      .bail()
       .isLength({ min: 6 })
       .withMessage('New password must be at least 6 characters long'),
   ],
