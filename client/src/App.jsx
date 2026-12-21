@@ -6,6 +6,9 @@ import Layout from './components/Layout';
 import PageShell from './components/PageShell';
 import LoginPage from './pages/LoginPage';
 import AddLeadPage from './pages/AddLeadPage';
+import LeadsListPage from './pages/LeadsListPage';
+import LeadDetailsPage from './pages/LeadDetailsPage';
+import EditLeadPage from './pages/EditLeadPage';
 
 function App() {
   return (
@@ -38,34 +41,10 @@ function App() {
                   />
                 }
               />
-              <Route
-                path="/leads"
-                element={
-                  <PageShell
-                    title="All Leads"
-                    description="Searchable, filterable, paginated lead directory will be built in Phase 13."
-                  />
-                }
-              />
+              <Route path="/leads" element={<LeadsListPage />} />
               <Route path="/leads/new" element={<AddLeadPage />} />
-              <Route
-                path="/leads/:id"
-                element={
-                  <PageShell
-                    title="Lead Details & History"
-                    description="Full lead profile with append-only interaction timeline will be built in Phase 13."
-                  />
-                }
-              />
-              <Route
-                path="/leads/:id/edit"
-                element={
-                  <PageShell
-                    title="Edit Lead"
-                    description="Lead edit form will be built in Phase 13."
-                  />
-                }
-              />
+              <Route path="/leads/:id" element={<LeadDetailsPage />} />
+              <Route path="/leads/:id/edit" element={<EditLeadPage />} />
               <Route
                 path="/followups"
                 element={
@@ -96,7 +75,7 @@ function App() {
             </Route>
           </Route>
 
-          {/* Unknown URL -> redirect to Dashboard (which redirects to /login if signed out) */}
+          {/* Unknown URL -> redirect to Dashboard */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
