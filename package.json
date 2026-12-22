@@ -1,0 +1,13 @@
+{
+  "name": "lms-mern",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Single-Operator Lead Management System (MERN Stack)",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "build:client": "npm --prefix client run build",
+    "test:server": "npm --prefix server test",
+    "seed:server": "npm --prefix server run seed",
+    "start:prod": "npm --prefix client run build && npm --prefix server exec -- cross-env NODE_ENV=production SERVE_CLIENT=true node server.js"
+  }
+}
