@@ -1,29 +1,27 @@
-// Middleware 1: Catches any request to an API URL that does not exist (404)
+/**
+ * Handles requests to unknown routes (404 Not Found)
+ */
 const notFound = (req, res, next) => {
   const error = new Error(`Route not found - ${req.originalUrl}`);
-  error.statusCode = 404;
-  next(error); // Forward this error to the global errorHandler below
+  res.status(404);
+  next(error);
 };
 
-// Middleware 2: Global Error Handler (Express recognizes it by its 4 parameters)
+/**
+ * Global Express error handler
+ * Returns consistent JSON format and hides internal stack traces in production.
+ */
 const errorHandler = (err, req, res, next) => {
-  let statusCode = err.statusCode || (res.statusCode === 200 ? 500 : res.statusCode);
+  let statusCode = res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
   let message = err.message || 'Internal Server Error';
 
-  // Handle invalid MongoDB ObjectId (e.g., /api/leads/12345)
+  // Invalid MongoDB ObjectId (CastError)
   if (err.name === 'CastError' && err.kind === 'ObjectId') {
     statusCode = 400;
-    message = 'Invalid ID format provided.';
+    message = 'Invalid ID format.';
   }
 
-  // Handle MongoDB duplicate key error (e.g., duplicate mobile number)
-  if (err.code === 11000) {
-    statusCode = 409;
-    const duplicateField = Object.keys(err.keyValue || {})[0] || 'field';
-    message = `Duplicate value detected for ${duplicateField}. Record already exists.`;
-  }
-
-  // Handle Mongoose schema validation errors
+  // Mongoose Schema Validation Error
   if (err.name === 'ValidationError') {
     statusCode = 400;
     message = Object.values(err.errors)
@@ -31,17 +29,37 @@ const errorHandler = (err, req, res, next) => {
       .join(', ');
   }
 
-  // Log detailed stack trace in terminal during development for easy debugging
-  if (process.env.NODE_ENV !== 'production') {
-    console.error('Error Stack:', err.stack);
+  // MongoDB Duplicate Key Error (11000)
+  if (err.code === 11000) {
+    statusCode = 409;
+    const duplicateField = Object.keys(err.keyPattern || {})[0] || 'field';
+    message = `Duplicate value entered for ${duplicateField}.`;
   }
 
-  // Always send our consistent JSON format: { success, message, data }
-  res.status(statusCode).json({
+  // CORS origin rejection
+  if (message.startsWith('CORS blocked')) {
+    statusCode = 403;
+  }
+
+  if (process.env.NODE_ENV !== 'test') {
+    console.error(`[${statusCode}] ${message}`);
+  }
+
+  const responsePayload = {
     success: false,
     message,
     data: null,
-  });
+  };
+
+  // Expose stack traces only during local development
+  if (process.env.NODE_ENV === 'development') {
+    responsePayload.stack = err.stack;
+  }
+
+  res.status(statusCode).json(responsePayload);
 };
 
-module.exports = { notFound, errorHandler };
+module.exports = {
+  notFound,
+  errorHandler,
+};

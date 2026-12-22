@@ -2,6 +2,8 @@
 const dotenv = require('dotenv');
 dotenv.config();
 
+const path = require('path');
+const fs = require('fs');
 const validateEnv = require('./config/validateEnv');
 if (process.env.NODE_ENV !== 'test') {
   validateEnv();
@@ -36,7 +38,7 @@ app.disable('x-powered-by');
 app.use(helmet());
 app.use(compression());
 
-// Support comma-separated CLIENT_URL values (e.g., localhost + production URL)
+// Support comma-separated CLIENT_URL values (e.g., localhost:5173,localhost:4173,https://app.vercel.app)
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
   .map((origin) => origin.trim())
@@ -45,7 +47,7 @@ const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (Postman, curl, server-to-server health checks)
+      // Allow same-origin / non-browser requests (Postman, curl, uptime monitors)
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
@@ -62,7 +64,9 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 // Strip MongoDB operator keys ($ and .) from body, query & params
 app.use(sanitizeRequest);
 
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV === 'production') {
+  app.use(morgan('combined'));
+} else if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
 
@@ -79,7 +83,7 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// 5. Apply General API Rate Limiter & Mount Routes
+// 5. Apply General API Rate Limiter & Mount API Routes
 app.use('/api', apiLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/leads', leadRoutes);
@@ -88,11 +92,33 @@ app.use('/api/followups', followupRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/reports', reportRoutes);
 
-// 6. Error Handling Middleware (MUST be placed AFTER all routes)
+// 6. Optional Unified Production Mode: Serve built React app (client/dist) from Express
+const shouldServeClient =
+  process.env.SERVE_CLIENT === 'true' && process.env.NODE_ENV !== 'test';
+
+if (shouldServeClient) {
+  const clientDistPath = path.resolve(__dirname, '../client/dist');
+  const indexHtmlPath = path.join(clientDistPath, 'index.html');
+
+  if (fs.existsSync(indexHtmlPath)) {
+    app.use(express.static(clientDistPath));
+
+    // Express 5-safe regex SPA fallback: serves React index.html for any non-/api route
+    app.get(/^\/(?!api(?:\/|$)).*/, (req, res) => {
+      res.sendFile(indexHtmlPath);
+    });
+  } else {
+    console.warn(
+      'SERVE_CLIENT=true was set, but client/dist/index.html was not found. Run "npm run build" in client/ first.'
+    );
+  }
+}
+
+// 7. Error Handling Middleware (MUST be placed AFTER all routes)
 app.use(notFound);
 app.use(errorHandler);
 
-// 7. Connect to MongoDB, start server & wire graceful shutdown
+// 8. Connect to MongoDB, start server & wire graceful shutdown
 const PORT = process.env.PORT || 5000;
 let serverInstance = null;
 
