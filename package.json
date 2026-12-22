@@ -8,6 +8,6 @@
     "build:client": "npm --prefix client run build",
     "test:server": "npm --prefix server test",
     "seed:server": "npm --prefix server run seed",
-    "start:prod": "npm --prefix client run build && npm --prefix server exec -- cross-env NODE_ENV=production SERVE_CLIENT=true node server.js"
+    "start:prod": "npm --prefix client run build && npm --prefix server run start:prod"
   }
 }

@@ -7,6 +7,7 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "seed": "node utils/seedAdmin.js",
+    "start:prod": "cross-env NODE_ENV=production SERVE_CLIENT=true node server.js",
     "test": "cross-env NODE_ENV=test jest --runInBand",
     "test:coverage": "cross-env NODE_ENV=test jest --runInBand --coverage"
   },
